@@ -26,7 +26,7 @@ jobs:
       - name: Run skyline unit tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Generate 3D Manhattan & Classic Blocks SVGs
+      - name: Generate 3D Manhattan Skyline SVG
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -34,17 +34,13 @@ jobs:
             --username "${{ github.repository_owner }}" \
             --style manhattan \
             --output assets/manhattan-skyline.svg
-          python3 bin/generate_manhattan_skyline.py \
-            --username "${{ github.repository_owner }}" \
-            --style blocks \
-            --output assets/classic-3d-blocks.svg
 
-      - name: Commit & Push updated skylines
+      - name: Commit & Push updated skyline
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/manhattan-skyline.svg assets/classic-3d-blocks.svg
+          git add assets/manhattan-skyline.svg
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update 3D Manhattan and blocks contribution skylines"
+            git commit -m "chore: update 3D Manhattan contribution skyline"
             git push
           fi

@@ -71,12 +71,6 @@
 
 <img src="./assets/manhattan-skyline.svg" alt="3D Isometric Manhattan Contribution Skyline" width="100%" />
 
-<details>
-  <summary><code>[ SWITCH RENDER ] CLASSIC 3D NEON BLOCKS</code></summary>
-  <br/>
-  <img src="./assets/classic-3d-blocks.svg" alt="Classic 3D Isometric Neon Contribution Blocks" width="100%" />
-</details>
-
 <img src="./assets/radar-divider.svg" alt="Animated Divider" width="100%" />
 
 ## `// SYSTEM TELEMETRY`
