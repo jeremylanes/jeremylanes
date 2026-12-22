@@ -1,0 +1,45 @@
+name: Generate Manhattan Contribution Skyline
+
+on:
+  schedule:
+    # Refresh daily at 06:00 UTC
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: generate-manhattan-skyline
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run skyline unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Generate 3D Manhattan Skyline SVG
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 bin/generate_manhattan_skyline.py \
+            --username "${{ github.repository_owner }}" \
+            --output assets/manhattan-skyline.svg
+
+      - name: Commit & Push updated skyline
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/manhattan-skyline.svg
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update 3D Manhattan contribution skyline"
+            git push
+          fi
