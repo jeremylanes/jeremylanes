@@ -84,7 +84,9 @@
   <img height="175" src="https://streak-stats.demolab.com/?user=jeremylanes&background=0d1117&border=1f3557&stroke=1f3557&ring=00e5ff&fire=00ffa3&currStreakNum=ffffff&sideNums=ffffff&currStreakLabel=00e5ff&sideLabels=8b949e&dates=8b949e&border_radius=10" alt="Jeremy's GitHub Streak" />
 </p>
 
-<img src="https://github-readme-activity-graph.vercel.app/graph?username=jeremylanes&bg_color=0d1117&color=c9d1d9&line=00e5ff&point=00ffa3&area=true&area_color=00e5ff&hide_border=false&radius=10&custom_title=Contribution%20Pulse" alt="Jeremy's Activity Graph" width="100%" />
+<p>
+  <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=jeremylanes&layout=compact&langs_count=8&bg_color=0d1117&title_color=00e5ff&text_color=c9d1d9&border_color=1f3557&border_radius=10" alt="Jeremy's Top Languages" />
+</p>
 
 <img src="./assets/radar-divider.svg" alt="Animated Divider" width="100%" />
 

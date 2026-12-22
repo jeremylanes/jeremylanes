@@ -5,6 +5,11 @@ on:
     # Refresh daily at 06:00 UTC
     - cron: "0 6 * * *"
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "profile-3d-contrib/**"
 
 permissions:
   contents: write
