@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 110" width="100%" height="110">
+  <defs>
+    <linearGradient id="wave1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#00ffa3" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="wave2" x1="100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#00ffa3" stop-opacity="0.22"/>
+    </linearGradient>
+    <clipPath id="footerClip">
+      <rect x="0" y="0" width="900" height="110" rx="12"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    .mono {
+      font-family: 'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .w1 { animation: waveMove1 7s linear infinite; }
+    .w2 { animation: waveMove2 10s linear infinite; }
+    .blink { animation: blinkDot 2s ease-in-out infinite; }
+
+    @keyframes waveMove1 {
+      0% { transform: translateX(0px); }
+      100% { transform: translateX(-450px); }
+    }
+    @keyframes waveMove2 {
+      0% { transform: translateX(-450px); }
+      100% { transform: translateX(0px); }
+    }
+    @keyframes blinkDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+  </style>
+
+  <g clip-path="url(#footerClip)">
+    <rect x="0" y="0" width="900" height="110" fill="#090e1a"/>
+
+    <!-- Animated Wave Back -->
+    <path class="w2" d="M 0 58 Q 112.5 28 225 58 T 450 58 T 675 58 T 900 58 T 1125 58 T 1350 58 L 1350 110 L 0 110 Z" fill="url(#wave2)"/>
+
+    <!-- Animated Wave Front -->
+    <path class="w1" d="M 0 66 Q 112.5 92 225 66 T 450 66 T 675 66 T 900 66 T 1125 66 T 1350 66 L 1350 110 L 0 110 Z" fill="url(#wave1)"/>
+
+    <!-- Transmission Readout -->
+    <circle class="blink" cx="305" cy="36" r="3.5" fill="#00ffa3"/>
+    <text x="456" y="40" text-anchor="middle" class="mono" font-size="11.5" fill="#c9d1d9" letter-spacing="1.8">END OF TRANSMISSION // LET'S BUILD SOMETHING SMART</text>
+  </g>
+</svg>
