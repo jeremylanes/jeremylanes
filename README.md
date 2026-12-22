@@ -69,9 +69,9 @@
   <summary><code>[ EXPAND ] 3D ISOMETRIC CONTRIBUTION SKYLINE</code></summary>
   <br/>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./profile-3d-contrib/profile-night-green.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./profile-3d-contrib/profile-green-animate.svg" />
-    <img alt="3D Isometric Contribution Skyline" src="./profile-3d-contrib/profile-night-green.svg" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jeremylanes/jeremylanes/main/profile-3d-contrib/profile-night-green.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/jeremylanes/jeremylanes/main/profile-3d-contrib/profile-green-animate.svg" />
+    <img alt="3D Isometric Contribution Skyline" src="https://raw.githubusercontent.com/jeremylanes/jeremylanes/main/profile-3d-contrib/profile-night-green.svg" width="100%" />
   </picture>
 </details>
 
