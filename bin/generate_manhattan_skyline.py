@@ -465,16 +465,54 @@ def _render_building(week: int, day: int, entry: ContributionDay, max_count: int
     return elements
 
 
-def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
-    """Build the complete animated 3D Manhattan skyline SVG document.
+def _render_block(week: int, day: int, entry: ContributionDay, max_count: int) -> list[str]:
+    """Render a single classic 3D isometric neon-green contribution block.
+
+    :param week: Week index along the grid length.
+    :param day: Weekday index across the grid width.
+    :param entry: Contribution data for this cell.
+    :param max_count: Maximum daily contributions across the calendar.
+    :returns: List of SVG markup strings for this block.
+
+    Usage example::
+
+        svg_parts = _render_block(12, 4, ContributionDay("2026-03-10", 9, 4), 14)
+    """
+    if entry.count <= 0:
+        return _render_box(week, day, 0.84, 0.0, 2.2, "#132030", "#0c1521", "#18293d", stroke="#09111c")
+
+    peak = max(max_count, 1)
+    ratio = entry.count / peak
+    height = 10.0 + math.sqrt(ratio) * 98.0
+
+    if ratio >= 0.72:
+        left, right, top = "#00c885", "#008f5f", "#00ffa3"
+    elif ratio >= 0.42:
+        left, right, top = "#00a86b", "#00754b", "#10d98e"
+    elif ratio >= 0.18:
+        left, right, top = "#0d7d52", "#085739", "#14b374"
+    else:
+        left, right, top = "#0c573c", "#073d2a", "#117a54"
+
+    return _render_box(week, day, 0.84, 0.0, height, left, right, top, stroke="#061214")
+
+
+def build_skyline_svg(
+    weeks: list[list[ContributionDay]],
+    username: str,
+    style: str = "manhattan",
+) -> str:
+    """Build the complete animated 3D contribution SVG document.
 
     :param weeks: Weekly contribution rows (typically 52 or 53 weeks).
     :param username: GitHub username displayed in the skyline HUD.
+    :param style: Visual style, either ``"manhattan"`` (illuminated skyscrapers)
+        or ``"blocks"`` (classic 3D isometric green contribution blocks).
     :returns: Complete UTF-8 SVG document string.
 
     Usage example::
 
-        svg_xml = build_skyline_svg(weeks, username="jeremylanes")
+        svg_xml = build_skyline_svg(weeks, username="jeremylanes", style="manhattan")
     """
     all_days = [day for week in weeks for day in week]
     total_commits = sum(day.count for day in all_days)
@@ -488,11 +526,10 @@ def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
     origin_x = (1100.0 - island_span_w) / 2.0 + num_days * (TILE_W / 2.0)
     origin_y = 172.0
 
-    # Temporarily bind module-level origin for projection helpers
     global ORIGIN_X, ORIGIN_Y
     ORIGIN_X, ORIGIN_Y = origin_x, origin_y
 
-    # Island foundation slab (slightly padded around the 52x7 Manhattan grid)
+    # Island foundation slab
     pad = 0.65
     i_n = iso_project(-pad, -pad, 0)
     i_e = iso_project(num_weeks + pad, -pad, 0)
@@ -528,10 +565,11 @@ def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
         )
 
     # Painter's algorithm: back-to-front by (week + day)
+    render_fn = _render_block if style == "blocks" else _render_building
     building_elements: list[str] = []
     for w_idx, week in enumerate(weeks):
         for d_idx, entry in enumerate(week):
-            building_elements.extend(_render_building(w_idx, d_idx, entry, max_count))
+            building_elements.extend(render_fn(w_idx, d_idx, entry, max_count))
 
     # Subtle night-sky stars
     stars = []
@@ -541,6 +579,63 @@ def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
         sr = round(0.7 + _seed_float(f"star-r-{i}") * 1.1, 2)
         op = round(0.25 + _seed_float(f"star-o-{i}") * 0.55, 2)
         stars.append(f'<circle cx="{sx}" cy="{sy}" r="{sr}" fill="#e2e8f0" opacity="{op}"/>')
+
+    # Animated Manhattan atmosphere (searchlights + sky cruiser + avenue traffic)
+    atmosphere_svg = ""
+    if style == "manhattan":
+        ave_start = iso_project(0, 3.5, 1.0)
+        ave_end = iso_project(num_weeks, 3.5, 1.0)
+        atmosphere_svg = f"""
+    <!-- Sweeping Skyline Searchlights -->
+    <g opacity="0.55">
+      <polygon class="searchlight searchlight-l" points="420,255 345,12 405,12" fill="url(#beamCyan)"/>
+      <polygon class="searchlight searchlight-r" points="720,310 665,18 725,18" fill="url(#beamEmerald)"/>
+    </g>
+
+    <!-- Animated Avenue Light Trail -->
+    <line class="traffic-pulse" x1="{ave_start[0]}" y1="{ave_start[1]}" x2="{ave_end[0]}" y2="{ave_end[1]}"
+          stroke="#ffd166" stroke-width="1.8" stroke-dasharray="14 68" stroke-linecap="round" opacity="0.75"/>
+
+    <!-- Cruising Sky Helicopter / Drone -->
+    <g class="sky-cruiser">
+      <line x1="-10" y1="0" x2="10" y2="0" stroke="#00e5ff" stroke-width="1.4" opacity="0.8"/>
+      <ellipse cx="0" cy="2" rx="6" ry="2.5" fill="#1e3a5f" stroke="#00e5ff" stroke-width="0.9"/>
+      <circle class="beacon" cx="6" cy="2" r="2.2" fill="#ff3b6b" filter="url(#beaconGlow)"/>
+      <circle cx="-6" cy="2" r="1.5" fill="#00ffa3"/>
+    </g>"""
+
+    hud_title = (
+        "3D CONTRIBUTION BLOCKS"
+        if style == "blocks"
+        else "MANHATTAN CONTRIBUTION SKYLINE"
+    )
+    unit_label = "BLOCKS" if style == "blocks" else "TOWERS"
+    legend_svg = (
+        """    <g transform="translate(808, 492)">
+      <rect x="0" y="0" width="268" height="28" rx="6" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
+      <text x="14" y="18" class="mono" font-size="9.5" fill="#8b949e">LESS</text>
+      <rect x="52" y="9" width="12" height="10" rx="2" fill="#18293d"/>
+      <rect x="70" y="9" width="12" height="10" rx="2" fill="#117a54"/>
+      <rect x="88" y="9" width="12" height="10" rx="2" fill="#14b374"/>
+      <rect x="106" y="9" width="12" height="10" rx="2" fill="#10d98e"/>
+      <rect x="124" y="9" width="12" height="10" rx="2" fill="#00ffa3"/>
+      <text x="146" y="18" class="mono" font-size="9.5" fill="#8b949e">MORE COMMITS</text>
+    </g>"""
+        if style == "blocks"
+        else """    <g transform="translate(744, 492)">
+      <rect x="0" y="0" width="332" height="28" rx="6" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
+      <rect x="12" y="9" width="10" height="10" rx="2" fill="#103b32" stroke="#10b981" stroke-width="0.8"/>
+      <text x="27" y="18" class="mono" font-size="9.5" fill="#8b949e">PARK</text>
+      <rect x="66" y="9" width="10" height="10" rx="2" fill="#314461"/>
+      <text x="81" y="18" class="mono" font-size="9.5" fill="#8b949e">LOFT</text>
+      <rect x="120" y="9" width="10" height="10" rx="2" fill="#2a4978"/>
+      <text x="135" y="18" class="mono" font-size="9.5" fill="#8b949e">TOWER</text>
+      <rect x="180" y="9" width="10" height="10" rx="2" fill="#00ffa3"/>
+      <text x="195" y="18" class="mono" font-size="9.5" fill="#8b949e">ART DECO</text>
+      <rect x="256" y="9" width="10" height="10" rx="2" fill="#00e5ff"/>
+      <text x="271" y="18" class="mono" font-size="9.5" fill="#8b949e">SPIRE</text>
+    </g>"""
+    )
 
     safe_user = escape(username)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540" width="100%" height="540">
@@ -555,6 +650,14 @@ def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
       <stop offset="55%" stop-color="#00ffa3" stop-opacity="0.06"/>
       <stop offset="100%" stop-color="#050814" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="beamCyan" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamEmerald" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#00ffa3" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#00ffa3" stop-opacity="0"/>
+    </linearGradient>
     <linearGradient id="hudBorder" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#00e5ff"/>
       <stop offset="50%" stop-color="#00ffa3"/>
@@ -576,26 +679,65 @@ def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
     .mono {{
       font-family: 'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }}
+    .island-float {{
+      animation: floatIsland 6.5s ease-in-out infinite;
+    }}
     .beacon {{
-      animation: beaconBlink 1.8s ease-in-out infinite;
+      animation: beaconBlink 1.6s ease-in-out infinite;
     }}
     .twinkle {{
-      animation: winTwinkle 4.2s ease-in-out infinite alternate;
+      animation: winTwinkle 3.8s ease-in-out infinite alternate;
     }}
     .water-shimmer {{
-      animation: shimmer 6s ease-in-out infinite alternate;
+      animation: shimmer 5s ease-in-out infinite alternate;
+    }}
+    .searchlight-l {{
+      transform-origin: 420px 255px;
+      animation: sweepLeft 9s ease-in-out infinite alternate;
+    }}
+    .searchlight-r {{
+      transform-origin: 720px 310px;
+      animation: sweepRight 11s ease-in-out infinite alternate;
+    }}
+    .traffic-pulse {{
+      animation: trafficFlow 4.5s linear infinite;
+    }}
+    .sky-cruiser {{
+      animation: cruiserFly 14s linear infinite;
+    }}
+    @keyframes floatIsland {{
+      0%, 100% {{ transform: translateY(0px); }}
+      50% {{ transform: translateY(-6px); }}
     }}
     @keyframes beaconBlink {{
       0%, 100% {{ opacity: 1; }}
-      50% {{ opacity: 0.15; }}
+      50% {{ opacity: 0.12; }}
     }}
     @keyframes winTwinkle {{
-      0% {{ opacity: 0.92; }}
-      100% {{ opacity: 0.35; }}
+      0% {{ opacity: 0.95; }}
+      100% {{ opacity: 0.30; }}
     }}
     @keyframes shimmer {{
-      0% {{ opacity: 0.28; }}
-      100% {{ opacity: 0.52; }}
+      0% {{ opacity: 0.25; }}
+      100% {{ opacity: 0.58; }}
+    }}
+    @keyframes sweepLeft {{
+      0% {{ transform: rotate(-22deg); }}
+      100% {{ transform: rotate(24deg); }}
+    }}
+    @keyframes sweepRight {{
+      0% {{ transform: rotate(20deg); }}
+      100% {{ transform: rotate(-26deg); }}
+    }}
+    @keyframes trafficFlow {{
+      from {{ stroke-dashoffset: 82; }}
+      to {{ stroke-dashoffset: 0; }}
+    }}
+    @keyframes cruiserFly {{
+      0% {{ transform: translate(60px, 128px); opacity: 0; }}
+      10% {{ opacity: 1; }}
+      90% {{ opacity: 1; }}
+      100% {{ transform: translate(1040px, 212px); opacity: 0; }}
     }}
   </style>
 
@@ -606,42 +748,34 @@ def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
     <!-- Night Sky Stars -->
     <g>{"".join(stars)}</g>
 
-    <!-- Hudson / East River Glow Halo -->
-    <polygon class="water-shimmer" points="{_pts([w_n, w_e, w_s, w_w])}" fill="#00e5ff" fill-opacity="0.10" stroke="#00e5ff" stroke-width="0.8" stroke-opacity="0.35"/>
+    <!-- Floating 3D Diorama Island -->
+    <g class="island-float">
+      <!-- Hudson / East River Glow Halo -->
+      <polygon class="water-shimmer" points="{_pts([w_n, w_e, w_s, w_w])}" fill="#00e5ff" fill-opacity="0.10" stroke="#00e5ff" stroke-width="0.8" stroke-opacity="0.35"/>
 
-    <!-- Manhattan Island Foundation Slab -->
-    <polygon points="{_pts([i_w, i_s, b_s, b_w])}" fill="#0c1526" stroke="#1e3252" stroke-width="0.8"/>
-    <polygon points="{_pts([i_s, i_e, b_e, b_s])}" fill="#080f1d" stroke="#1e3252" stroke-width="0.8"/>
-    <polygon points="{_pts([i_n, i_e, i_s, i_w])}" fill="#0e1729" stroke="#1e3252" stroke-width="1"/>
+      <!-- Manhattan Island Foundation Slab -->
+      <polygon points="{_pts([i_w, i_s, b_s, b_w])}" fill="#0c1526" stroke="#1e3252" stroke-width="0.8"/>
+      <polygon points="{_pts([i_s, i_e, b_e, b_s])}" fill="#080f1d" stroke="#1e3252" stroke-width="0.8"/>
+      <polygon points="{_pts([i_n, i_e, i_s, i_w])}" fill="#0e1729" stroke="#1e3252" stroke-width="1"/>
 
-    <!-- Illuminated Street Grid -->
-    <g>{"".join(streets)}</g>
+      <!-- Illuminated Street Grid -->
+      <g>{"".join(streets)}</g>
 
-    <!-- 3D Isometric Manhattan Buildings -->
-    <g>{"".join(building_elements)}</g>
+      <!-- 3D Isometric Contribution Structures -->
+      <g>{"".join(building_elements)}</g>
+      {atmosphere_svg}
+    </g>
 
     <!-- Top-Left Telemetry HUD -->
     <g transform="translate(24, 22)">
       <rect x="0" y="0" width="468" height="62" rx="8" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
       <circle class="beacon" cx="18" cy="22" r="4" fill="#00ffa3"/>
-      <text x="30" y="26" class="mono" font-size="12.5" font-weight="700" fill="#00e5ff" letter-spacing="1.2">MANHATTAN CONTRIBUTION SKYLINE</text>
-      <text x="16" y="47" class="mono" font-size="11" fill="#c9d1d9">@{safe_user}  |  <tspan fill="#00ffa3">{total_commits}</tspan> COMMITS  |  <tspan fill="#00e5ff">{active_towers}</tspan> TOWERS  |  PEAK: <tspan fill="#ffd166">{max_count}</tspan>/DAY</text>
+      <text x="30" y="26" class="mono" font-size="12.5" font-weight="700" fill="#00e5ff" letter-spacing="1.2">{hud_title}</text>
+      <text x="16" y="47" class="mono" font-size="11" fill="#c9d1d9">@{safe_user}  |  <tspan fill="#00ffa3">{total_commits}</tspan> COMMITS  |  <tspan fill="#00e5ff">{active_towers}</tspan> {unit_label}  |  PEAK: <tspan fill="#ffd166">{max_count}</tspan>/DAY</text>
     </g>
 
-    <!-- Bottom-Right Architectural Legend -->
-    <g transform="translate(744, 492)">
-      <rect x="0" y="0" width="332" height="28" rx="6" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
-      <rect x="12" y="9" width="10" height="10" rx="2" fill="#103b32" stroke="#10b981" stroke-width="0.8"/>
-      <text x="27" y="18" class="mono" font-size="9.5" fill="#8b949e">PARK</text>
-      <rect x="66" y="9" width="10" height="10" rx="2" fill="#314461"/>
-      <text x="81" y="18" class="mono" font-size="9.5" fill="#8b949e">LOFT</text>
-      <rect x="120" y="9" width="10" height="10" rx="2" fill="#2a4978"/>
-      <text x="135" y="18" class="mono" font-size="9.5" fill="#8b949e">TOWER</text>
-      <rect x="180" y="9" width="10" height="10" rx="2" fill="#00ffa3"/>
-      <text x="195" y="18" class="mono" font-size="9.5" fill="#8b949e">ART DECO</text>
-      <rect x="256" y="9" width="10" height="10" rx="2" fill="#00e5ff"/>
-      <text x="271" y="18" class="mono" font-size="9.5" fill="#8b949e">SPIRE</text>
-    </g>
+    <!-- Bottom-Right Legend -->
+{legend_svg}
   </g>
 
   <rect x="2" y="2" width="1096" height="536" rx="14" fill="none" stroke="url(#hudBorder)" stroke-width="1.3" opacity="0.55"/>
@@ -650,19 +784,25 @@ def build_skyline_svg(weeks: list[list[ContributionDay]], username: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point for generating the Manhattan skyline SVG.
+    """CLI entry point for generating the 3D contribution skyline SVG.
 
     :param argv: Optional list of CLI arguments.
     :returns: Process exit code (``0`` on success).
 
     Usage example::
 
-        raise SystemExit(main(["--username", "jeremylanes", "--output", "assets/manhattan-skyline.svg"]))
+        raise SystemExit(main(["--username", "jeremylanes", "--style", "manhattan", "--output", "assets/manhattan-skyline.svg"]))
     """
     parser = argparse.ArgumentParser(
-        description="Generate a 3D isometric Manhattan contribution skyline SVG."
+        description="Generate a 3D isometric Manhattan or classic blocks contribution SVG."
     )
     parser.add_argument("--username", required=True, help="GitHub username")
+    parser.add_argument(
+        "--style",
+        choices=("manhattan", "blocks"),
+        default="manhattan",
+        help="Visual rendering style",
+    )
     parser.add_argument(
         "--output",
         default="assets/manhattan-skyline.svg",
@@ -672,12 +812,12 @@ def main(argv: list[str] | None = None) -> int:
 
     token = os.getenv("GITHUB_TOKEN")
     weeks = fetch_contributions(args.username, token=token)
-    svg = build_skyline_svg(weeks, username=args.username)
+    svg = build_skyline_svg(weeks, username=args.username, style=args.style)
 
     os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as handle:
         handle.write(svg)
-    print(f"Generated Manhattan skyline at {args.output} ({len(svg)} bytes)")
+    print(f"Generated {args.style} 3D skyline at {args.output} ({len(svg)} bytes)")
     return 0
 
 

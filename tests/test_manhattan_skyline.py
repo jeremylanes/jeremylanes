@@ -76,6 +76,29 @@ class TestManhattanSkyline(unittest.TestCase):
         self.assertIn("MANHATTAN CONTRIBUTION SKYLINE", svg)
         self.assertIn("jeremylanes", svg)
         self.assertIn("beacon", svg)
+        self.assertIn("searchlight", svg)
+        self.assertIn("sky-cruiser", svg)
+
+    def test_build_skyline_svg_blocks_style(self):
+        """Verify classic 3D blocks render style produces valid animated XML."""
+        start = date(2026, 1, 4)
+        weeks = [
+            [
+                ContributionDay(
+                    date=(start + timedelta(days=w * 7 + d)).isoformat(),
+                    count=(w + d) % 8,
+                    weekday=d,
+                )
+                for d in range(7)
+            ]
+            for w in range(6)
+        ]
+
+        svg = build_skyline_svg(weeks, username="jeremylanes", style="blocks")
+        root = ET.fromstring(svg)
+        self.assertTrue(root.tag.endswith("svg"))
+        self.assertIn("3D CONTRIBUTION BLOCKS", svg)
+        self.assertIn("jeremylanes", svg)
 
 
 if __name__ == "__main__":
