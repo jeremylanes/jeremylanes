@@ -65,11 +65,11 @@
   <img alt="Contribution Graph Snake Animation" src="https://raw.githubusercontent.com/jeremylanes/jeremylanes/output/github-snake-dark.svg" width="100%" />
 </picture>
 
-### `// 3D MANHATTAN CONTRIBUTION SKYLINE`
+### `// 3D WORLD CONTRIBUTION SKYLINE`
 
-*Every active day becomes an illuminated miniature skyscraper — complete with sweeping sky searchlights, avenue traffic trails, a cruising sky drone, and blinking aviation beacons.*
+*Every active day becomes a miniature global landmark — NYC Brownstones & Empire State, Miami Art Deco & Oceanfront Condos, Chicago Willis Tower, Tokyo Shibuya Neon, Paris Haussmann, London Shard, Singapore Sky-Gardens & Dubai Burj Khalifa.*
 
-<img src="./assets/manhattan-skyline.svg" alt="3D Isometric Manhattan Contribution Skyline" width="100%" />
+<img src="./assets/manhattan-skyline.svg" alt="3D Isometric World Contribution Skyline" width="100%" />
 
 <img src="./assets/radar-divider.svg" alt="Animated Divider" width="100%" />
 

@@ -15,6 +15,7 @@ from bin.generate_manhattan_skyline import (
     classify_building_tier,
     iso_project,
     parse_contributions_html,
+    select_building_archetype,
 )
 
 
@@ -58,6 +59,18 @@ class TestManhattanSkyline(unittest.TestCase):
         self.assertEqual(days[1].date, "2026-01-02")
         self.assertEqual(days[1].count, 12)
 
+    def test_select_building_archetype_provides_world_diversity(self):
+        """Verify each tier deterministically selects diverse global architectural styles."""
+        low_styles = {select_building_archetype("brownstone", f"2026-01-{d:02d}") for d in range(1, 25)}
+        mid_styles = {select_building_archetype("midrise", f"2026-02-{d:02d}") for d in range(1, 25)}
+        high_styles = {select_building_archetype("highrise", f"2026-03-{d:02d}") for d in range(1, 25)}
+        super_styles = {select_building_archetype("supertall", f"2026-04-{d:02d}") for d in range(1, 25)}
+
+        self.assertGreaterEqual(len(low_styles), 3)
+        self.assertGreaterEqual(len(mid_styles), 3)
+        self.assertGreaterEqual(len(high_styles), 3)
+        self.assertGreaterEqual(len(super_styles), 3)
+
     def test_build_skyline_svg_is_valid_xml_with_buildings_and_beacons(self):
         """Verify generated SVG is valid XML and includes buildings, windows, and beacons."""
         start = date(2026, 1, 4)
@@ -73,7 +86,7 @@ class TestManhattanSkyline(unittest.TestCase):
         svg = build_skyline_svg(weeks, username="jeremylanes")
         root = ET.fromstring(svg)
         self.assertTrue(root.tag.endswith("svg"))
-        self.assertIn("MANHATTAN CONTRIBUTION SKYLINE", svg)
+        self.assertIn("WORLD CONTRIBUTION SKYLINE", svg)
         self.assertIn("jeremylanes", svg)
         self.assertIn("beacon", svg)
         self.assertIn("searchlight", svg)

@@ -382,8 +382,123 @@ def _render_windows(
     return elements
 
 
+ARCHETYPES_BY_TIER: dict[str, tuple[str, ...]] = {
+    "brownstone": ("nyc_brownstone", "miami_deco", "paris_haussmann"),
+    "midrise": ("chicago_bronze", "miami_condo", "tokyo_neon"),
+    "highrise": ("london_shard", "nyc_chrysler", "singapore_garden", "nyc_slanted"),
+    "supertall": ("empire_state", "burj_khalifa", "willis_tower", "petronas_crown"),
+}
+
+
+def select_building_archetype(tier: str, seed_key: str) -> str:
+    """Deterministically select a real-world architectural archetype for a tier.
+
+    :param tier: Building height tier from :func:`classify_building_tier`.
+    :param seed_key: Deterministic seed string (typically the ISO date).
+    :returns: Archetype identifier (e.g. ``"miami_deco"``, ``"burj_khalifa"``).
+
+    Usage example::
+
+        style = select_building_archetype("supertall", "2026-07-04")
+    """
+    options = ARCHETYPES_BY_TIER.get(tier, ("park",))
+    idx = int(_seed_float(f"arch-{seed_key}") * len(options)) % len(options)
+    return options[idx]
+
+
+def _render_pyramid(
+    week: float,
+    day: float,
+    size: float,
+    base_z: float,
+    height: float,
+    left_fill: str,
+    right_fill: str,
+    stroke: str = "#0a1222",
+) -> list[str]:
+    """Render an isometric 3D pyramid or tapered glass obelisk.
+
+    :param week: Grid week coordinate of the lot.
+    :param day: Grid weekday coordinate of the lot.
+    :param size: Base footprint fraction within the ``1x1`` lot.
+    :param base_z: Starting elevation in pixels.
+    :param height: Vertical height to the apex in pixels.
+    :param left_fill: Fill color for the south-west triangular face.
+    :param right_fill: Fill color for the south-east triangular face.
+    :param stroke: Edge stroke color.
+    :returns: List of SVG ``<polygon>`` strings.
+
+    Usage example::
+
+        polys = _render_pyramid(8, 2, 0.72, 40.0, 28.0, "#cbd5e1", "#94a3b8")
+    """
+    margin = (1.0 - size) / 2.0
+    w0, w1 = week + margin, week + 1.0 - margin
+    d0, d1 = day + margin, day + 1.0 - margin
+
+    apex = iso_project(week + 0.5, day + 0.5, base_z + height)
+    b_e = iso_project(w1, d0, base_z)
+    b_s = iso_project(w1, d1, base_z)
+    b_w = iso_project(w0, d1, base_z)
+
+    return [
+        f'<polygon points="{_pts([b_w, b_s, apex])}" fill="{left_fill}" stroke="{stroke}" stroke-width="0.45"/>',
+        f'<polygon points="{_pts([b_s, b_e, apex])}" fill="{right_fill}" stroke="{stroke}" stroke-width="0.45"/>',
+    ]
+
+
+def _render_slanted_box(
+    week: float,
+    day: float,
+    size: float,
+    base_z: float,
+    low_h: float,
+    high_h: float,
+    left_fill: str,
+    right_fill: str,
+    roof_fill: str,
+    stroke: str = "#0a1222",
+) -> list[str]:
+    """Render an isometric tower with a diagonal slanted modern roof.
+
+    :param week: Grid week coordinate of the lot.
+    :param day: Grid weekday coordinate of the lot.
+    :param size: Footprint fraction within the ``1x1`` lot.
+    :param base_z: Base elevation in pixels.
+    :param low_h: Lower roof edge height above ``base_z``.
+    :param high_h: Higher roof edge height above ``base_z``.
+    :param left_fill: Fill color for the south-west facade.
+    :param right_fill: Fill color for the south-east facade.
+    :param roof_fill: Fill color for the diagonal glass roof slope.
+    :param stroke: Edge stroke color.
+    :returns: List of SVG ``<polygon>`` strings.
+
+    Usage example::
+
+        polys = _render_slanted_box(3, 5, 0.8, 0.0, 52.0, 72.0, "#223c63", "#152947", "#38bdf8")
+    """
+    margin = (1.0 - size) / 2.0
+    w0, w1 = week + margin, week + 1.0 - margin
+    d0, d1 = day + margin, day + 1.0 - margin
+
+    p_n = iso_project(w0, d0, base_z + high_h)
+    p_e = iso_project(w1, d0, base_z + high_h)
+    p_s = iso_project(w1, d1, base_z + low_h)
+    p_w = iso_project(w0, d1, base_z + low_h)
+
+    b_e = iso_project(w1, d0, base_z)
+    b_s = iso_project(w1, d1, base_z)
+    b_w = iso_project(w0, d1, base_z)
+
+    return [
+        f'<polygon points="{_pts([p_w, p_s, b_s, b_w])}" fill="{left_fill}" stroke="{stroke}" stroke-width="0.45"/>',
+        f'<polygon points="{_pts([p_s, p_e, b_e, b_s])}" fill="{right_fill}" stroke="{stroke}" stroke-width="0.45"/>',
+        f'<polygon points="{_pts([p_n, p_e, p_s, p_w])}" fill="{roof_fill}" stroke="{stroke}" stroke-width="0.5"/>',
+    ]
+
+
 def _render_building(week: int, day: int, entry: ContributionDay, max_count: int) -> list[str]:
-    """Render a single Manhattan city lot (park, brownstone, tower, or supertall).
+    """Render a single world-skyline city lot inspired by global iconic towers.
 
     :param week: Week index along the island length.
     :param day: Weekday index across the island width.
@@ -397,72 +512,181 @@ def _render_building(week: int, day: int, entry: ContributionDay, max_count: int
     """
     tier = classify_building_tier(entry.count, max_count)
     if tier == "park":
-        # Central Park miniature green plaza with tiny tree canopy
+        roll = _seed_float(f"{entry.date}-park")
+        if roll > 0.78:
+            # Miniature Miami / Venice illuminated water canal plaza
+            return _render_box(week, day, 0.86, 0.0, 1.2, "#092b3d", "#061d2b", "#0d3d56", stroke="#091524")
         lot = _render_box(week, day, 0.86, 0.0, 1.8, "#0c2b26", "#081f1c", "#103b32", stroke="#091524")
-        if _seed_float(f"{entry.date}-tree") > 0.45:
-            tx, ty = iso_project(week + 0.5, day + 0.5, 3.2)
-            lot.append(f'<circle cx="{tx}" cy="{ty}" r="1.8" fill="#10b981" opacity="0.65"/>')
+        if roll > 0.35:
+            tx, ty = iso_project(week + 0.5, day + 0.5, 3.4)
+            lot.append(f'<circle cx="{tx}" cy="{ty}" r="2.0" fill="#10b981" opacity="0.7"/>')
         return lot
 
     peak = max(max_count, 1)
     norm = math.sqrt(entry.count / peak)
-    elements: list[str] = []
+    arch = select_building_archetype(tier, entry.date)
+    el: list[str] = []
 
-    if tier == "brownstone":
-        height = 12.0 + norm * 16.0
-        elements.extend(_render_box(week, day, 0.82, 0.0, height, "#233044", "#182233", "#314461"))
-        elements.extend(_render_windows(week, day, 0.82, 0.0, height, entry.date, "#ffd166"))
-        return elements
+    # --- LOW-RISE ARCHETYPES (NYC Brownstone, Miami Art Deco, Paris Haussmann) ---
+    if arch == "nyc_brownstone":
+        h = 13.0 + norm * 16.0
+        el.extend(_render_box(week, day, 0.82, 0.0, h, "#6b3a2e", "#47251d", "#854b3c"))
+        el.extend(_render_windows(week, day, 0.82, 0.0, h, entry.date, "#ffd166"))
+        # Classic NYC rooftop water tower
+        el.extend(_render_box(week, day, 0.28, h, 4.5, "#5c4033", "#3d2a22", "#755242"))
+        return el
 
-    if tier == "midrise":
-        height = 24.0 + norm * 32.0
-        elements.extend(_render_box(week, day, 0.82, 0.0, height, "#1a3052", "#11213b", "#2a4978"))
-        elements.extend(_render_windows(week, day, 0.82, 0.0, height, entry.date, "#7dd3fc"))
-        # Rooftop mechanical penthouse
-        elements.extend(_render_box(week, day, 0.42, height, 4.5, "#1f3a60", "#142744", "#38bdf8"))
-        return elements
+    if arch == "miami_deco":
+        h = 14.0 + norm * 18.0
+        el.extend(_render_box(week, day, 0.82, 0.0, h, "#2d5966", "#1d3d47", "#3f7a8a"))
+        el.extend(_render_windows(week, day, 0.82, 0.0, h, entry.date, "#00f5d4"))
+        # Glowing Miami Beach neon pink rooftop crown strip
+        el.extend(_render_box(week, day, 0.84, h, 2.2, "#ff4d94", "#c92a6a", "#ff85b3"))
+        return el
 
-    if tier == "highrise":
-        base_h = 34.0 + norm * 34.0
-        crown_h = 16.0 + norm * 14.0
-        elements.extend(_render_box(week, day, 0.84, 0.0, base_h, "#163557", "#0f2540", "#224c78"))
-        elements.extend(_render_windows(week, day, 0.84, 0.0, base_h, entry.date, "#00e5ff"))
-        # Art Deco stepped setback
-        elements.extend(_render_box(week, day, 0.56, base_h, crown_h, "#1d446e", "#133052", "#00ffa3"))
-        elements.extend(
-            _render_windows(week, day, 0.56, base_h, crown_h, f"{entry.date}-top", "#00ffa3")
+    if arch == "paris_haussmann":
+        h = 12.0 + norm * 15.0
+        el.extend(_render_box(week, day, 0.84, 0.0, h, "#5b6475", "#3f4654", "#707a8f"))
+        el.extend(_render_windows(week, day, 0.84, 0.0, h, entry.date, "#ffe08a"))
+        # Parisian zinc mansard sloped roof
+        el.extend(_render_pyramid(week, day, 0.84, h, 7.5, "#2b384d", "#1d2738"))
+        return el
+
+    # --- MID-RISE ARCHETYPES (Chicago Bronze, Miami Condo, Tokyo Shibuya Neon) ---
+    if arch == "chicago_bronze":
+        h = 26.0 + norm * 30.0
+        el.extend(_render_box(week, day, 0.82, 0.0, h, "#4d3e2e", "#33291e", "#66533e"))
+        el.extend(_render_windows(week, day, 0.82, 0.0, h, entry.date, "#fbbf24"))
+        el.extend(_render_box(week, day, 0.50, h, 5.5, "#5c4a38", "#3d3124", "#78624b"))
+        return el
+
+    if arch == "miami_condo":
+        h = 28.0 + norm * 32.0
+        el.extend(_render_box(week, day, 0.82, 0.0, h, "#145e78", "#0d4054", "#2282a3"))
+        # Bright horizontal oceanfront balcony slabs
+        for z in range(6, int(h) - 2, 8):
+            el.extend(_render_box(week, day, 0.86, float(z), 1.4, "#7dd3fc", "#38bdf8", "#bae6fd", stroke="none"))
+        el.extend(_render_box(week, day, 0.45, h, 4.0, "#00f5d4", "#00b89e", "#67fff0"))
+        return el
+
+    if arch == "tokyo_neon":
+        h = 26.0 + norm * 34.0
+        el.extend(_render_box(week, day, 0.82, 0.0, h, "#181d36", "#101326", "#262f54"))
+        el.extend(_render_windows(week, day, 0.82, 0.0, h, entry.date, "#00e5ff"))
+        # Vertical Shibuya neon signage strip on facade
+        s0 = iso_project(week + 0.16, day + 0.91, 4.0)
+        s1 = iso_project(week + 0.16, day + 0.91, h - 3.0)
+        el.append(
+            f'<line x1="{s0[0]}" y1="{s0[1]}" x2="{s1[0]}" y2="{s1[1]}" '
+            f'stroke="#ff2e88" stroke-width="2.0" stroke-linecap="round" opacity="0.9"/>'
         )
-        return elements
+        el.extend(_render_box(week, day, 0.48, h, 5.0, "#ff2e88", "#b81d60", "#ff66a8"))
+        return el
 
-    # Supertall Manhattan spire (Empire State / One WTC inspired)
-    tier1_h = 46.0 + norm * 42.0
-    tier2_h = 22.0 + norm * 18.0
-    tier3_h = 12.0 + norm * 10.0
-    total_h = tier1_h + tier2_h + tier3_h
+    # --- HIGH-RISE ARCHETYPES (London Shard, NYC Chrysler, Singapore Sky-Garden, NYC Slanted) ---
+    if arch == "london_shard":
+        base_h = 18.0 + norm * 16.0
+        spire_h = 48.0 + norm * 38.0
+        el.extend(_render_box(week, day, 0.80, 0.0, base_h, "#1a486b", "#11324d", "#266491"))
+        el.extend(_render_pyramid(week, day, 0.80, base_h, spire_h, "#2974a6", "#184b70", stroke="#7dd3fc"))
+        tip_x, tip_y = iso_project(week + 0.5, day + 0.5, base_h + spire_h)
+        el.append(f'<circle class="beacon" cx="{tip_x}" cy="{tip_y}" r="2.0" fill="#00e5ff"/>')
+        return el
 
-    elements.extend(_render_box(week, day, 0.86, 0.0, tier1_h, "#14385e", "#0d2642", "#205182"))
-    elements.extend(_render_windows(week, day, 0.86, 0.0, tier1_h, entry.date, "#00e5ff"))
+    if arch == "nyc_chrysler":
+        h1 = 36.0 + norm * 32.0
+        el.extend(_render_box(week, day, 0.82, 0.0, h1, "#32455e", "#202e42", "#476080"))
+        el.extend(_render_windows(week, day, 0.82, 0.0, h1, entry.date, "#fde68a"))
+        # Iconic silver Art Deco sunburst terraced crown + needle spire
+        el.extend(_render_box(week, day, 0.62, h1, 10.0, "#94a3b8", "#64748b", "#cbd5e1"))
+        el.extend(_render_pyramid(week, day, 0.58, h1 + 10.0, 22.0, "#cbd5e1", "#94a3b8", stroke="#f8fafc"))
+        b_x, b_y = iso_project(week + 0.5, day + 0.5, h1 + 32.0)
+        t_x, t_y = iso_project(week + 0.5, day + 0.5, h1 + 44.0)
+        el.append(f'<line x1="{b_x}" y1="{b_y}" x2="{t_x}" y2="{t_y}" stroke="#f8fafc" stroke-width="1.2"/>')
+        return el
 
-    elements.extend(_render_box(week, day, 0.62, tier1_h, tier2_h, "#1a4875", "#113357", "#2b679e"))
-    elements.extend(
-        _render_windows(week, day, 0.62, tier1_h, tier2_h, f"{entry.date}-t2", "#00ffa3")
-    )
+    if arch == "singapore_garden":
+        h1 = 24.0 + norm * 22.0
+        h2 = 22.0 + norm * 20.0
+        el.extend(_render_box(week, day, 0.84, 0.0, h1, "#163d4f", "#0e2936", "#1e536b"))
+        el.extend(_render_windows(week, day, 0.84, 0.0, h1, entry.date, "#7dd3fc"))
+        # Glowing mid-tower emerald Sky-Garden terrace
+        el.extend(_render_box(week, day, 0.88, h1, 4.5, "#059669", "#047857", "#10b981"))
+        el.extend(_render_box(week, day, 0.66, h1 + 4.5, h2, "#1c4d63", "#123445", "#00ffa3"))
+        el.extend(_render_windows(week, day, 0.66, h1 + 4.5, h2, f"{entry.date}-sg", "#00ffa3"))
+        return el
 
-    elements.extend(
-        _render_box(week, day, 0.36, tier1_h + tier2_h, tier3_h, "#225b8f", "#17426b", "#00e5ff")
-    )
+    if arch == "nyc_slanted":
+        low_h = 44.0 + norm * 32.0
+        high_h = low_h + 18.0
+        el.extend(_render_slanted_box(week, day, 0.82, 0.0, low_h, high_h, "#233d63", "#152845", "#38bdf8"))
+        el.extend(_render_windows(week, day, 0.82, 0.0, low_h - 2.0, entry.date, "#00e5ff"))
+        return el
 
-    # Metallic spire + blinking aviation beacon
-    base_x, base_y = iso_project(week + 0.5, day + 0.5, total_h)
-    tip_x, tip_y = iso_project(week + 0.5, day + 0.5, total_h + 22.0)
-    elements.append(
-        f'<line x1="{base_x}" y1="{base_y}" x2="{tip_x}" y2="{tip_y}" '
-        f'stroke="#a5f3fc" stroke-width="1.3" stroke-linecap="round"/>'
-    )
-    elements.append(
-        f'<circle class="beacon" cx="{tip_x}" cy="{tip_y}" r="2.6" fill="#ff3b6b" filter="url(#beaconGlow)"/>'
-    )
-    return elements
+    # --- SUPERTALL WORLD ICONS (Empire State, Burj Khalifa, Willis Tower, Petronas/Shanghai) ---
+    if arch == "burj_khalifa":
+        t1 = 36.0 + norm * 28.0
+        t2 = 26.0 + norm * 20.0
+        t3 = 20.0 + norm * 16.0
+        t4 = 16.0 + norm * 12.0
+        el.extend(_render_box(week, day, 0.88, 0.0, t1, "#2a5678", "#1b3b54", "#3c75a1"))
+        el.extend(_render_windows(week, day, 0.88, 0.0, t1, entry.date, "#bae6fd"))
+        el.extend(_render_box(week, day, 0.66, t1, t2, "#356a94", "#224a69", "#4f8ec2"))
+        el.extend(_render_windows(week, day, 0.66, t1, t2, f"{entry.date}-b2", "#00e5ff"))
+        el.extend(_render_box(week, day, 0.44, t1 + t2, t3, "#4885b5", "#2f5f85", "#7dd3fc"))
+        el.extend(_render_pyramid(week, day, 0.34, t1 + t2 + t3, t4 + 14.0, "#bae6fd", "#7dd3fc", stroke="#e0f2fe"))
+        total_h = t1 + t2 + t3 + t4 + 14.0
+        bx, by = iso_project(week + 0.5, day + 0.5, total_h)
+        tx, ty = iso_project(week + 0.5, day + 0.5, total_h + 18.0)
+        el.append(f'<line x1="{bx}" y1="{by}" x2="{tx}" y2="{ty}" stroke="#e0f2fe" stroke-width="1.3"/>')
+        el.append(f'<circle class="beacon" cx="{tx}" cy="{ty}" r="2.7" fill="#00e5ff" filter="url(#beaconGlow)"/>')
+        return el
+
+    if arch == "willis_tower":
+        # Chicago Willis (Sears) Tower: obsidian bundled tubes + twin white antennas
+        t1 = 48.0 + norm * 38.0
+        t2 = 26.0 + norm * 22.0
+        el.extend(_render_box(week, day, 0.88, 0.0, t1, "#1e222e", "#12151f", "#2f3547"))
+        el.extend(_render_windows(week, day, 0.88, 0.0, t1, entry.date, "#ffd166"))
+        el.extend(_render_box(week, day, 0.58, t1, t2, "#252a38", "#171b26", "#394157"))
+        el.extend(_render_windows(week, day, 0.58, t1, t2, f"{entry.date}-w2", "#fde68a"))
+        top_z = t1 + t2
+        for ox, oy in ((0.35, 0.38), (0.65, 0.62)):
+            bx, by = iso_project(week + ox, day + oy, top_z)
+            tx, ty = iso_project(week + ox, day + oy, top_z + 24.0)
+            el.append(f'<line x1="{bx}" y1="{by}" x2="{tx}" y2="{ty}" stroke="#f8fafc" stroke-width="1.3"/>')
+            el.append(f'<circle class="beacon" cx="{tx}" cy="{ty}" r="2.3" fill="#ff3b6b" filter="url(#beaconGlow)"/>')
+        return el
+
+    if arch == "petronas_crown":
+        t1 = 44.0 + norm * 36.0
+        t2 = 24.0 + norm * 20.0
+        el.extend(_render_box(week, day, 0.84, 0.0, t1, "#194552", "#102e38", "#236070"))
+        el.extend(_render_windows(week, day, 0.84, 0.0, t1, entry.date, "#00ffa3"))
+        el.extend(_render_box(week, day, 0.60, t1, t2, "#225c6b", "#16404d", "#fbbf24"))
+        el.extend(_render_windows(week, day, 0.60, t1, t2, f"{entry.date}-p2", "#fbbf24"))
+        el.extend(_render_pyramid(week, day, 0.46, t1 + t2, 18.0, "#fbbf24", "#d97706", stroke="#fef08a"))
+        bx, by = iso_project(week + 0.5, day + 0.5, t1 + t2 + 18.0)
+        tx, ty = iso_project(week + 0.5, day + 0.5, t1 + t2 + 34.0)
+        el.append(f'<line x1="{bx}" y1="{by}" x2="{tx}" y2="{ty}" stroke="#fef08a" stroke-width="1.3"/>')
+        el.append(f'<circle class="beacon" cx="{tx}" cy="{ty}" r="2.6" fill="#ff3b6b" filter="url(#beaconGlow)"/>')
+        return el
+
+    # Default supertall: NYC Empire State Art Deco classic
+    t1 = 46.0 + norm * 38.0
+    t2 = 22.0 + norm * 18.0
+    t3 = 12.0 + norm * 10.0
+    total_h = t1 + t2 + t3
+    el.extend(_render_box(week, day, 0.86, 0.0, t1, "#3b475e", "#273042", "#526280"))
+    el.extend(_render_windows(week, day, 0.86, 0.0, t1, entry.date, "#ffd166"))
+    el.extend(_render_box(week, day, 0.60, t1, t2, "#4a5975", "#323d52", "#677b9e"))
+    el.extend(_render_windows(week, day, 0.60, t1, t2, f"{entry.date}-e2", "#00e5ff"))
+    el.extend(_render_box(week, day, 0.36, t1 + t2, t3, "#64748b", "#475569", "#00e5ff"))
+    bx, by = iso_project(week + 0.5, day + 0.5, total_h)
+    tx, ty = iso_project(week + 0.5, day + 0.5, total_h + 24.0)
+    el.append(f'<line x1="{bx}" y1="{by}" x2="{tx}" y2="{ty}" stroke="#e2e8f0" stroke-width="1.4"/>')
+    el.append(f'<circle class="beacon" cx="{tx}" cy="{ty}" r="2.7" fill="#ff3b6b" filter="url(#beaconGlow)"/>')
+    return el
 
 
 def _render_block(week: int, day: int, entry: ContributionDay, max_count: int) -> list[str]:
@@ -607,7 +831,7 @@ def build_skyline_svg(
     hud_title = (
         "3D CONTRIBUTION BLOCKS"
         if style == "blocks"
-        else "MANHATTAN CONTRIBUTION SKYLINE"
+        else "WORLD CONTRIBUTION SKYLINE // NYC · MIAMI · TOKYO · DUBAI"
     )
     unit_label = "BLOCKS" if style == "blocks" else "TOWERS"
     legend_svg = (
@@ -622,18 +846,20 @@ def build_skyline_svg(
       <text x="146" y="18" class="mono" font-size="9.5" fill="#8b949e">MORE COMMITS</text>
     </g>"""
         if style == "blocks"
-        else """    <g transform="translate(744, 492)">
-      <rect x="0" y="0" width="332" height="28" rx="6" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
-      <rect x="12" y="9" width="10" height="10" rx="2" fill="#103b32" stroke="#10b981" stroke-width="0.8"/>
-      <text x="27" y="18" class="mono" font-size="9.5" fill="#8b949e">PARK</text>
-      <rect x="66" y="9" width="10" height="10" rx="2" fill="#314461"/>
-      <text x="81" y="18" class="mono" font-size="9.5" fill="#8b949e">LOFT</text>
-      <rect x="120" y="9" width="10" height="10" rx="2" fill="#2a4978"/>
-      <text x="135" y="18" class="mono" font-size="9.5" fill="#8b949e">TOWER</text>
-      <rect x="180" y="9" width="10" height="10" rx="2" fill="#00ffa3"/>
-      <text x="195" y="18" class="mono" font-size="9.5" fill="#8b949e">ART DECO</text>
-      <rect x="256" y="9" width="10" height="10" rx="2" fill="#00e5ff"/>
-      <text x="271" y="18" class="mono" font-size="9.5" fill="#8b949e">SPIRE</text>
+        else """    <g transform="translate(674, 492)">
+      <rect x="0" y="0" width="402" height="28" rx="6" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
+      <rect x="12" y="9" width="10" height="10" rx="2" fill="#6b3a2e"/>
+      <text x="27" y="18" class="mono" font-size="9.5" fill="#8b949e">NYC</text>
+      <rect x="60" y="9" width="10" height="10" rx="2" fill="#ff4d94"/>
+      <text x="75" y="18" class="mono" font-size="9.5" fill="#8b949e">MIAMI</text>
+      <rect x="122" y="9" width="10" height="10" rx="2" fill="#ff2e88"/>
+      <text x="137" y="18" class="mono" font-size="9.5" fill="#8b949e">TOKYO</text>
+      <rect x="186" y="9" width="10" height="10" rx="2" fill="#10b981"/>
+      <text x="201" y="18" class="mono" font-size="9.5" fill="#8b949e">SINGAPORE</text>
+      <rect x="274" y="9" width="10" height="10" rx="2" fill="#7dd3fc"/>
+      <text x="289" y="18" class="mono" font-size="9.5" fill="#8b949e">DUBAI</text>
+      <rect x="336" y="9" width="10" height="10" rx="2" fill="#fbbf24"/>
+      <text x="351" y="18" class="mono" font-size="9.5" fill="#8b949e">GLOBAL</text>
     </g>"""
     )
 
@@ -768,9 +994,9 @@ def build_skyline_svg(
 
     <!-- Top-Left Telemetry HUD -->
     <g transform="translate(24, 22)">
-      <rect x="0" y="0" width="468" height="62" rx="8" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
+      <rect x="0" y="0" width="538" height="62" rx="8" fill="#070d1a" fill-opacity="0.82" stroke="#1f3557" stroke-width="1"/>
       <circle class="beacon" cx="18" cy="22" r="4" fill="#00ffa3"/>
-      <text x="30" y="26" class="mono" font-size="12.5" font-weight="700" fill="#00e5ff" letter-spacing="1.2">{hud_title}</text>
+      <text x="30" y="26" class="mono" font-size="12" font-weight="700" fill="#00e5ff" letter-spacing="1.1">{hud_title}</text>
       <text x="16" y="47" class="mono" font-size="11" fill="#c9d1d9">@{safe_user}  |  <tspan fill="#00ffa3">{total_commits}</tspan> COMMITS  |  <tspan fill="#00e5ff">{active_towers}</tspan> {unit_label}  |  PEAK: <tspan fill="#ffd166">{max_count}</tspan>/DAY</text>
     </g>
 
