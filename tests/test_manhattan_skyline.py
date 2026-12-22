@@ -71,8 +71,8 @@ class TestManhattanSkyline(unittest.TestCase):
         self.assertGreaterEqual(len(high_styles), 3)
         self.assertGreaterEqual(len(super_styles), 3)
 
-    def test_build_skyline_svg_is_valid_xml_with_buildings_and_beacons(self):
-        """Verify generated SVG is valid XML and includes buildings, windows, and beacons."""
+    def test_build_skyline_svg_is_valid_xml_with_realistic_architecture(self):
+        """Verify generated SVG is valid XML with realistic architectural details."""
         start = date(2026, 1, 4)
         weeks = []
         for w in range(10):
@@ -86,11 +86,10 @@ class TestManhattanSkyline(unittest.TestCase):
         svg = build_skyline_svg(weeks, username="jeremylanes")
         root = ET.fromstring(svg)
         self.assertTrue(root.tag.endswith("svg"))
-        self.assertIn("WORLD CONTRIBUTION SKYLINE", svg)
+        self.assertIn("ARCHITECTURAL CONTRIBUTION SKYLINE", svg)
         self.assertIn("jeremylanes", svg)
-        self.assertIn("beacon", svg)
-        self.assertIn("searchlight", svg)
-        self.assertIn("sky-cruiser", svg)
+        self.assertNotIn("sky-cruiser", svg)
+        self.assertNotIn("searchlight", svg)
 
     def test_build_skyline_svg_blocks_style(self):
         """Verify classic 3D blocks render style produces valid animated XML."""

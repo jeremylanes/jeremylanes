@@ -65,11 +65,11 @@
   <img alt="Contribution Graph Snake Animation" src="https://raw.githubusercontent.com/jeremylanes/jeremylanes/output/github-snake-dark.svg" width="100%" />
 </picture>
 
-### `// 3D WORLD CONTRIBUTION SKYLINE`
+### `// 3D ARCHITECTURAL CONTRIBUTION SKYLINE`
 
-*Every active day becomes a miniature global landmark — NYC Brownstones & Empire State, Miami Art Deco & Oceanfront Condos, Chicago Willis Tower, Tokyo Shibuya Neon, Paris Haussmann, London Shard, Singapore Sky-Gardens & Dubai Burj Khalifa.*
+*An isometric architectural maquette built from my daily commits — NYC brick brownstones & limestone Art Deco towers, Miami concrete condos, Chicago bronze & steel high-rises, Paris Haussmann blocks, and landscaped city parks.*
 
-<img src="./assets/manhattan-skyline.svg" alt="3D Isometric World Contribution Skyline" width="100%" />
+<img src="./assets/manhattan-skyline.svg" alt="3D Architectural Contribution Skyline" width="100%" />
 
 <img src="./assets/radar-divider.svg" alt="Animated Divider" width="100%" />
 
